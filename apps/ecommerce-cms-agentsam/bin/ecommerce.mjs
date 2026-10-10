@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { inspectPackageBoundaries } from "./package-boundaries.mjs";
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = path.resolve(app, "../..");
@@ -257,14 +258,21 @@ Doctor checks source presence only.
 try {
   if (command === "info") console.log(JSON.stringify(manifest, null, 2));
   else if (command === "doctor") {
+    const boundary = inspectPackageBoundaries(app);
     console.log(
       JSON.stringify(
-        { app: manifest.id, source, missing, source_ready: !missing.length, deployment_ready: false },
-        null,
-        2,
+        {
+          app: manifest.id, source, missing, source_ready: !missing.length,
+          package_boundary_ready: boundary.boundary_ready,
+          package_boundary_scan: { files: boundary.scanned_files, manifests: boundary.scanned_manifests },
+          package_boundary_issues: boundary.issues,
+          standalone_install_verified: false,
+          deployment_ready: false,
+        },
+        null, 2,
       ),
     );
-    if (missing.length) process.exitCode = 1;
+    if (missing.length || !boundary.boundary_ready) process.exitCode = 1;
   } else if (command === "scaffold") scaffold(args[0]);
   else if (command === "preview") {
     if (missing.length) throw new Error("Run doctor first.");
