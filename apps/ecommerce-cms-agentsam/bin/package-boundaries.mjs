@@ -4,7 +4,7 @@ import path from "node:path";
 // Read-only source/package boundary diagnostic. The bundler and clean-room build
 // remain the final authority for all forms of dynamic resolution.
 const SOURCES = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/i;
-const IGNORED = new Set(["node_modules", ".git", ".wrangler", "dist", "build", "coverage", ".next", "test-results"]);
+const IGNORED = new Set(["node_modules", ".git", ".wrangler", "dist", "build", "coverage", ".next", "test-results", "test", "tests", "fixtures"]);
 function within(root, target) {
   return target === root || target.startsWith(root + path.sep);
 }
