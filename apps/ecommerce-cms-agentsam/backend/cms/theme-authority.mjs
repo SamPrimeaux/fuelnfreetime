@@ -56,7 +56,9 @@ function appearance(row, state) {
     state: slug === state.active ? 'active' : 'draft',
     preview_selected: slug === state.preview,
     editor_mode: 'canonical-cms',
+    // An editor preview is not the publicly delivered storefront.
     preview_href: '/admin/theme-editor?slug=shop',
+    storefront_href: slug === DEFAULT ? '/' : null,
     edit_href: '/admin/theme-editor?slug=shop',
     review_ready: Boolean(state.reviewed[slug]),
     // Only the existing Heuristic renderer is connected to public page delivery.

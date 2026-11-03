@@ -77,6 +77,7 @@ function environment(data) {
       createElement: createNode,
       querySelector(selector) {
         if (selector === ".online-store-badge--active") return badge;
+        if (selector === ".online-store-perf") return elem("online-store-perf");
         return null;
       },
       querySelectorAll() { return []; }
@@ -100,7 +101,8 @@ function sample(overrides = {}) {
       id: "heuristic",
       name: "Heuristic",
       edit_href: "/admin/theme-editor?slug=home",
-      preview_href: "/?preview=1",
+      preview_href: "/admin/theme-editor?slug=shop",
+      storefront_href: "/",
       last_saved: "2026-10-05 23:12:00"
     },
     draft_themes: [],
@@ -121,6 +123,7 @@ test("unavailable metrics never stringify their status objects", async () => {
   }
   const counts = elem("perf-sessions").children.map(node => node.textContent);
   assert.deepEqual(counts, ["— Desktop", "— Mobile"]);
+  assert.equal(elem("online-store-perf").hidden, true);
 });
 
 test("real numeric values format correctly, including a zero-session count", async () => {
@@ -141,6 +144,7 @@ test("real numeric values format correctly, including a zero-session count", asy
     elem("perf-sessions").children.map(node => node.textContent),
     ["0 Desktop", "1,256 Mobile"]
   );
+  assert.equal(elem("online-store-perf").hidden, false);
 });
 
 test("current-theme previews use real published URL and true device widths", async () => {
@@ -177,4 +181,6 @@ test("Online Store uses the real theme lifecycle without confusing it with Shop 
   assert.match(match[1], /review and runtime readiness are both verified/i);
   assert.match(css, /online-store-preview\[data-preview-status="loading"\]/);
   assert.match(css, /online-store-preview-message/);
+  assert.match(css, /online-store-perf\[hidden\]/);
+  assert.match(css, /width: clamp\(72px, 19%, 128px\)/);
 });

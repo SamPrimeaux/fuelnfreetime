@@ -46,6 +46,9 @@ test('canonical artifact inventory is tenant-scoped; no store_themes or store_th
     assert.equal(a.source,'cms_artifacts+cms_globals');
     assert.deepEqual(a.themes.map(t=>t.slug),['heuristic','revise']);
     assert.equal(a.active_theme.slug,'heuristic');
+    assert.equal(a.active_theme.storefront_href,'/');
+    assert.equal(a.draft_themes[0].storefront_href,null);
+    assert.match(a.active_theme.preview_href,/theme-editor/);
     assert.equal(a.preview_theme.slug,'heuristic');
     assert.equal(await getStoreTheme(env,'customer','merchant-a'),null);
     assert.equal((await listStoreThemes(env,'merchant-b')).themes[1].slug,'customer');

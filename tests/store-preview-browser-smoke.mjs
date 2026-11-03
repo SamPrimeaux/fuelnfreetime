@@ -38,7 +38,7 @@ const fixture = {
     sessions_desktop: { value: null, status: "unavailable" },
     sessions_mobile: { value: null, status: "unavailable" }
   },
-  active_theme: { id: "heuristic", name: "Heuristic", preview_href: "/?preview=1",
+  active_theme: { id: "heuristic", name: "Heuristic", preview_href: "/admin/theme-editor?slug=shop", storefront_href: "/",
     edit_href: "/admin/theme-editor?slug=home" },
   draft_themes: []
 };
@@ -59,7 +59,11 @@ const probe = '<script>setTimeout(function () {' +
   'desktopMain:!!desktop.contentDocument?.querySelector("#rendered-storefront"),' +
   'mobileMain:!!mobile.contentDocument?.querySelector("#rendered-storefront"),' +
   'lcp:document.getElementById("perf-lcp").textContent,' +
-  'desktopCount:document.querySelector("#perf-sessions .desktop")?.textContent' +
+  'desktopCount:document.querySelector("#perf-sessions .desktop")?.textContent,' +
+  'layout:getComputedStyle(document.querySelector(".online-store-previews")).flexDirection,' +
+  'desktopRight:desktop.parentElement.getBoundingClientRect().right,' +
+  'mobileLeft:mobile.parentElement.getBoundingClientRect().left,' +
+  'desktopShellWidth:desktop.parentElement.clientWidth,mobileShellWidth:mobile.parentElement.clientWidth' +
   '};document.body.insertAdjacentHTML("beforeend",'+
   '"<pre id=\\"browser-result\\"></pre>");' +
   'document.getElementById("browser-result").textContent=JSON.stringify(result);' +
@@ -92,34 +96,40 @@ const server = http.createServer((req, res) => {
 });
 
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-let dom;
+const results = [];
 try {
   const url = "http://127.0.0.1:" + server.address().port + "/admin/store";
-  ({ stdout: dom } = await exec(chrome, [
-    "--headless=new", "--disable-gpu", "--disable-dev-shm-usage", "--no-sandbox",
-    "--virtual-time-budget=6000", "--window-size=1440,1000", "--dump-dom", url
-  ], { timeout: 60000, encoding: "utf8", maxBuffer: 1 << 22 }));
+  for (const width of [1440, 800, 500]) {
+    const { stdout: dom } = await exec(chrome, [
+      "--headless=new", "--disable-gpu", "--disable-dev-shm-usage", "--no-sandbox",
+      "--virtual-time-budget=6000", "--window-size=" + width + ",1000", "--dump-dom", url
+    ], { timeout: 60000, encoding: "utf8", maxBuffer: 1 << 22 });
+    const match = dom.match(/<pre id="browser-result">([^<]+)<\/pre>/);
+    assert.ok(match, "Browser never finished loading the Online Store preview at width " + width);
+    const result = JSON.parse(match[1]
+      .replaceAll("&quot;", '"')
+      .replaceAll("&amp;", "&")
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">"));
+    results.push({ requestedWidth: width, ...result });
+  }
 } finally {
   server.close();
 }
-
-const match = dom.match(/<pre id="browser-result">([^<]+)<\/pre>/);
-assert.ok(match, "Browser never finished loading the Online Store preview");
-const result = JSON.parse(match[1]
-  .replaceAll("&quot;", '"')
-  .replaceAll("&amp;", "&")
-  .replaceAll("&lt;", "<")
-  .replaceAll("&gt;", ">"));
-console.log(JSON.stringify(result, null, 2));
-
-assert.equal(result.desktopSrc, "/");
-assert.equal(result.mobileSrc, "/");
-assert.equal(result.desktopStatus, "ready");
-assert.equal(result.mobileStatus, "ready");
-assert.equal(result.desktopWidth, "1440px");
-assert.equal(result.mobileWidth, "390px");
-assert.equal(result.desktopMain, true, "Desktop preview must render real storefront DOM");
-assert.equal(result.mobileMain, true, "Mobile preview must render real storefront DOM");
-assert.equal(result.lcp, "—");
-assert.equal(result.desktopCount, "— Desktop");
+for (const result of results) {
+  assert.equal(result.desktopSrc, "/");
+  assert.equal(result.mobileSrc, "/");
+  assert.equal(result.desktopStatus, "ready");
+  assert.equal(result.mobileStatus, "ready");
+  assert.equal(result.desktopWidth, "1440px");
+  assert.equal(result.mobileWidth, "390px");
+  assert.equal(result.desktopMain, true, "Desktop preview must render real storefront DOM");
+  assert.equal(result.mobileMain, true, "Mobile preview must render real storefront DOM");
+  assert.equal(result.lcp, "—");
+  assert.equal(result.desktopCount, "— Desktop");
+  assert.equal(result.layout, "row", "Previews must never stack at " + result.requestedWidth);
+  assert.ok(result.mobileLeft >= result.desktopRight - 2, "Mobile preview must sit to the right of desktop at " + result.requestedWidth);
+  assert.ok(result.desktopShellWidth > 0 && result.mobileShellWidth > 0, "Previews must retain width at " + result.requestedWidth);
+  console.log(JSON.stringify({width: result.requestedWidth, layout: result.layout, desktopShellWidth: result.desktopShellWidth, mobileShellWidth: result.mobileShellWidth, desktopSrc: result.desktopSrc, mobileSrc: result.mobileSrc}));
+}
 console.log("PASS: both published preview cards render genuine same-origin storefront DOM in Chrome");
