@@ -24,3 +24,6 @@ node_modules/
 # Generated from app/frontend by scripts/sync-app-frontend.mjs
 dist/
 public/admin/
+*.pem
+.env*
+!.env.example
